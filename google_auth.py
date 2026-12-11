@@ -80,10 +80,19 @@ def creds_from_json(s: str) -> Credentials:
 
 
 # ---------------------------------------------------------------- 로컬 PC
+def env_client() -> tuple[str, str]:
+    """자동 발송용 OAuth 클라이언트 ID·비밀번호. GOOGLE_CLIENT_ID·SECRET 이 없으면 웹 로그인용
+    OAUTH_CLIENT_ID·SECRET 을 그대로 쓴다(같은 클라이언트라 토큰이 맞는다). Dcamp Playground 는 보통 후자만 넣는다."""
+    cid = os.environ.get("GOOGLE_CLIENT_ID", "").strip() or os.environ.get("OAUTH_CLIENT_ID", "").strip()
+    cs = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip() or os.environ.get("OAUTH_CLIENT_SECRET", "").strip()
+    return cid, cs
+
+
 def env_creds() -> Credentials | None:
-    """GitHub Actions 자동 발송: 저장소 Secrets(GOOGLE_CLIENT_ID·SECRET·REFRESH_TOKEN)로 로그인."""
-    rt, cid, cs = (os.environ.get(k, "").strip() for k in
-                   ("GOOGLE_REFRESH_TOKEN", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"))
+    """자동 발송 로그인: GOOGLE_REFRESH_TOKEN + 클라이언트(env_client). GitHub Actions 는 저장소 Secrets,
+    Dcamp Playground 는 플랫폼 환경변수로 넣는다."""
+    rt = os.environ.get("GOOGLE_REFRESH_TOKEN", "").strip()
+    cid, cs = env_client()
     if not (rt and cid and cs):
         return None
     creds = Credentials(token=None, refresh_token=rt, token_uri=TOKEN_URI, client_id=cid, client_secret=cs,

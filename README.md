@@ -77,12 +77,12 @@ python run_weekly.py --no-calendar  # 메일만
 | `OAUTH_REDIRECT_URI` | 배포된 앱 주소, 끝 `/` 포함. Google Cloud 콘솔 '승인된 리디렉션 URI'에도 같은 값 등록 | ✔ |
 | `APP_RECIPIENTS_SHEET_ID` | 받는 사람 구글 시트 ID | 권장 |
 | `APP_CALENDAR_ID` | '세미나·IR' 캘린더 ID (비우면 로그인한 계정에서 찾거나 생성) | 선택 |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | 자동 발송용. `OAUTH_*` 와 같은 값 (같은 OAuth 클라이언트) | 자동 발송 시 ✔ |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | 자동 발송용 클라이언트. **비우면 `OAUTH_CLIENT_ID`·`OAUTH_CLIENT_SECRET` 을 그대로 쓴다**(같은 클라이언트). 보통 넣을 필요 없음 | 선택 |
 | `GOOGLE_REFRESH_TOKEN` | 자동 발송 계정의 토큰. **팀 계정 ist@dcamp.kr** 로 앱에 로그인해 '① 수집 기준 → 🔑 자동 발송 담당자 바꾸기'에서 복사 | 자동 발송 시 ✔ |
 | `AUTO_SEND` | `off` 로 두면 컨테이너의 자동 발송을 끔 (테스트 배포용). 보통은 비움 | 선택 |
 
 - 세 개의 `OAUTH_*` 중 하나라도 없으면 앱은 '로컬 로그인(credentials.json)' 모드로 켜지므로 웹에서는 로그인이 안 된다. 셋 다 넣을 것.
-- 세 개의 `GOOGLE_*` 중 하나라도 없으면 `scheduler.py` 는 '꺼짐'으로 대기만 하고 메일을 보내지 않는다(컨테이너 로그에 그렇게 남는다).
+- `GOOGLE_REFRESH_TOKEN` 이 없으면 `scheduler.py` 는 '꺼짐'으로 대기만 하고 메일을 보내지 않는다(컨테이너 로그에 그렇게 남는다).
 - `/` 에 GET 이 오면 Streamlit 이 200 을 돌려주므로(로그인 전에도) 플랫폼의 살아있음 확인에 쓸 수 있다. 최종 이미지에 `curl` 이 들어 있다.
 - 앱 안에서 쓰는 파일(`out/`, `settings.json`)은 컨테이너가 다시 뜨면 사라진다. 받는 사람·발송 기록은 구글 시트에 있으므로 영향 없음.
 
@@ -97,7 +97,7 @@ docker run --rm -e PORT=3000 -p 3000:3000 check
 ### 주 수단: 배포된 컨테이너 (`scheduler.py`)
 1. **팀 계정 ist@dcamp.kr** 로 앱에 로그인 → '① 수집 기준' 맨 아래 **🔑 자동 발송 담당자 바꾸기(관리자용)** 에서 토큰(`GOOGLE_REFRESH_TOKEN`) 복사.
    개인 계정이 아니라 팀 계정을 쓰는 이유: 담당자가 바뀌거나 퇴사해도 발송이 멈추지 않게 하려고.
-2. Dcamp Playground 환경변수에 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`(`OAUTH_*` 와 같은 값), `GOOGLE_REFRESH_TOKEN` 등록 → 다시 배포.
+2. Dcamp Playground 환경변수에 `GOOGLE_REFRESH_TOKEN` 하나만 등록 → 다시 배포. (클라이언트 ID·비밀번호는 웹 로그인용 `OAUTH_CLIENT_ID`·`OAUTH_CLIENT_SECRET` 을 그대로 쓴다.)
 3. 컨테이너 로그에 `[scheduler] 시작. 1분마다 발송 시각을 확인한다` 와 `자동 발송 설정: 매주 월요일 09:00` 이 보이면 켜진 것.
 - 동작: 1분마다 시계를 보다가 시트 '자동 발송' 탭의 요일 09:00(KST)이 되면 `run_weekly.py --scheduled` 실행. 요일은 30분마다 시트에서 다시 읽는다.
 - 중복 방지: 시트 '발송기록'의 '방식=자동' 줄. 컨테이너가 다시 떠도, GitHub Actions 가 나중에 돌아도 같은 회차는 두 번 보내지 않는다.

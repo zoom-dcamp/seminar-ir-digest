@@ -5,8 +5,9 @@ Streamlit 앱과 같은 컨테이너에서 함께 돌며(start.sh), 1분마다 �
 GitHub Actions 예약 실행은 몇 시간씩 늦어 12시간 허용 창을 넘기면 그 주 메일이 빠질 수 있어서,
 24시간 떠 있는 컨테이너가 정시에 보내도록 한 것이다.
 
-- 발송 계정: 환경변수 GOOGLE_CLIENT_ID · GOOGLE_CLIENT_SECRET · GOOGLE_REFRESH_TOKEN (팀 계정 ist@dcamp.kr 토큰).
-  셋 중 하나라도 없으면 스케줄러는 '꺼짐'으로 대기만 하고 아무것도 보내지 않는다.
+- 발송 계정: 환경변수 GOOGLE_REFRESH_TOKEN (팀 계정 ist@dcamp.kr 토큰) + 클라이언트 ID·비밀번호
+  (웹 로그인용 OAUTH_CLIENT_ID·OAUTH_CLIENT_SECRET 을 그대로 쓰며, GOOGLE_CLIENT_ID·SECRET 이 있으면 그것을 우선).
+  토큰이나 클라이언트 값이 없으면 스케줄러는 '꺼짐'으로 대기만 하고 아무것도 보내지 않는다.
 - 중복 방지: 같은 회차는 이 프로세스에서 한 번만 시도하고, run_weekly.py 가 시트 '발송기록'의
   '자동' 줄을 보고 이미 보낸 회차는 건너뛴다. 컨테이너가 다시 떠도 발송기록 덕분에 두 번 가지 않는다.
 - 컨테이너가 09:00에 꺼져 있다가 12시간 안에 다시 뜨면 그때 보낸다(run_weekly.py 의 허용 창과 같음).
@@ -30,7 +31,6 @@ from recipients import KST
 ROOT = Path(__file__).parent
 CHECK_EVERY = 60                      # 초. 시계를 보는 간격
 RELOAD_SCHEDULE = timedelta(minutes=30)  # 시트 '자동 발송' 탭(요일)을 다시 읽는 간격
-TOKEN_VARS = ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REFRESH_TOKEN")
 
 
 def log(msg: str) -> None:
@@ -46,7 +46,9 @@ def sheet_id() -> str:
 
 
 def token_ready() -> bool:
-    return all(os.environ.get(k, "").strip() for k in TOKEN_VARS)
+    """GOOGLE_REFRESH_TOKEN 과 클라이언트 ID·비밀번호(GOOGLE_* 또는 OAUTH_*)가 모두 있는가."""
+    from google_auth import env_client
+    return bool(os.environ.get("GOOGLE_REFRESH_TOKEN", "").strip()) and all(env_client())
 
 
 def read_schedule() -> dict:
@@ -78,8 +80,8 @@ def main() -> None:
         while True:
             time.sleep(3600)
     if not token_ready():
-        log("발송 토큰 환경변수(GOOGLE_CLIENT_ID · GOOGLE_CLIENT_SECRET · GOOGLE_REFRESH_TOKEN)가 없어 "
-            "자동 발송을 하지 않는다. 플랫폼 환경변수에 넣고 다시 배포하면 켜진다")
+        log("발송 토큰 환경변수(GOOGLE_REFRESH_TOKEN, 그리고 OAUTH_CLIENT_ID·OAUTH_CLIENT_SECRET 또는 "
+            "GOOGLE_CLIENT_ID·GOOGLE_CLIENT_SECRET)가 없어 자동 발송을 하지 않는다. 플랫폼 환경변수에 넣고 다시 배포하면 켜진다")
         while True:
             time.sleep(3600)
 
