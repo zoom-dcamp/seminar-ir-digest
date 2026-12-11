@@ -382,6 +382,9 @@ def auto_status() -> None:
         elif run:
             last += f" · [실행 기록]({run['html_url'].rsplit('/runs/', 1)[0]})"
         c3.markdown(f"**지난 자동 발송**  \n{last}")
+        import scheduler as sc
+        icon, text = sc.status_summary(sc.read_status(), datetime.now(KST))
+        st.markdown(f"{icon} **자동 발송 장치(컨테이너 스케줄러)**: {text}")
 
         with st.expander("⚙️ 발송 요일 바꾸기"):
             e1, e3 = st.columns([2, 1], vertical_alignment="bottom")
@@ -400,7 +403,7 @@ def auto_status() -> None:
                 st.rerun()
             if st.session_state.get("sched_msg"):
                 st.success(st.session_state.pop("sched_msg"))
-            st.caption("매일 09:00에 그날이 발송 요일인지 확인해 보냅니다(GitHub 사정으로 조금 늦을 수 있음). "
+            st.caption("배포된 컨테이너의 스케줄러가 그 요일 09:00에 보냅니다(예비로 GitHub Actions 가 매일 확인). "
                        "바꾼 내용은 다음 회차부터 적용되고, 받는 사람 전원에게 같이 적용됩니다.")
         st.caption("받는 사람은 '④ 받는 사람'에서 '받기'를 체크하고 저장하면 다음 발송부터 반영됩니다. "
                    "메일은 '세미나·IR' 캘린더 정리와 함께 나갑니다."
