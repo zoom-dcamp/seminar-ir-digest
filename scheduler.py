@@ -29,7 +29,7 @@ import recipients as rc
 from recipients import KST
 
 ROOT = Path(__file__).parent
-STATUS_FILE = ROOT / "logs" / "scheduler_status.json"  # 앱 '④ 받는 사람' 탭에 상태를 보여 주기 위한 파일
+STATUS_FILE = ROOT / "logs" / "scheduler_status.json"  # 앱 '⑤ 보내기' 탭에 상태를 보여 주기 위한 파일
 STALE_AFTER = timedelta(minutes=5)   # 이보다 오래 갱신이 없으면 '멈춤'으로 표시
 CHECK_EVERY = 60                      # 초. 시계를 보는 간격
 RELOAD_SCHEDULE = timedelta(minutes=30)  # 시트 '자동 발송' 탭(요일)을 다시 읽는 간격

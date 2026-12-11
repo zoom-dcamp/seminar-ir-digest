@@ -330,7 +330,7 @@ with tab_to:
 
 
 # ================================================================ 자동 발송 현황
-REPO = "hyeonwoo-dotcom/seminar-ir-digest"
+REPO = "zoom-dcamp/seminar-ir-digest"
 
 
 @st.cache_data(ttl=600, show_spinner=False)
