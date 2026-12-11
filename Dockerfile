@@ -2,7 +2,7 @@
 # 1단계(builder): 파이썬 패키지를 /opt/venv 에 설치
 # 2단계(runtime): 설치된 패키지와 앱 코드만 복사해 가볍게 실행
 #
-# 빌드 시점 환경변수는 쓰지 않는다. 설정값(구글 OAuth 등)은 컨테이너가 시작할 때
+# 빌드 시점 환경변수는 쓰지 않는다. 설정값(구글 OAuth, 자동 발송 토큰 등)은 컨테이너가 시작할 때
 # 환경변수로 넣는다. 이름은 README '배포 (Dcamp Playground)' 참고.
 
 # ---------------------------------------------------------------- 1단계: 패키지 설치
@@ -44,5 +44,6 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD curl -fsS "http://127.0.0.1:${PORT}/" > /dev/null || exit 1
 
-# PORT 환경변수(없으면 3000)에서, 컨테이너 밖에서도 닿도록 0.0.0.0 에 바인딩해 듣는다.
-CMD ["sh", "-c", "exec streamlit run app.py --server.port \"${PORT:-3000}\" --server.address 0.0.0.0"]
+# start.sh: 자동 발송 스케줄러(scheduler.py)를 뒤에 띄우고, Streamlit 을 PORT 환경변수(없으면 3000)에서
+# 컨테이너 밖에서도 닿도록 0.0.0.0 에 바인딩해 띄운다.
+CMD ["sh", "./start.sh"]

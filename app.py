@@ -548,8 +548,9 @@ with tab_rule:
 
 
     with st.expander("🔑 자동 발송 담당자 바꾸기 (관리자용)"):
-        st.caption("자동 메일은 GitHub 저장소 Secrets의 GOOGLE_REFRESH_TOKEN 주인 계정으로 나갑니다. "
-                   "담당자가 바뀌면 새 담당자가 로그인한 상태에서 아래 값을 꺼내 그 Secret을 바꿉니다(README '자동 발송 설정').")
+        st.caption("자동 메일은 GOOGLE_REFRESH_TOKEN 주인 계정으로 나갑니다 (Dcamp Playground 환경변수, 예비용 GitHub Secrets). "
+                   "팀 계정(ist@dcamp.kr)으로 로그인한 상태에서 아래 값을 꺼내 넣습니다. 담당자가 바뀌어도 팀 계정이면 "
+                   "바꿀 필요가 없고, 팀 계정 비밀번호를 바꿨을 때만 다시 꺼내 넣습니다(README '자동 발송 설정').")
         if st.checkbox(f"내 계정({me})의 토큰 보기", key="show_token"):
             rt = getattr(creds, "refresh_token", None)
             if rt:

@@ -21,11 +21,13 @@
 | `.streamlit/secrets.toml.example` | Streamlit Secrets 템플릿 (`[oauth]`, `[app]`). Docker 배포는 같은 값을 환경변수로 (아래 '배포') |
 | `Dockerfile` | **Dcamp Playground 배포**용 이미지. `PORT` 환경변수 포트에서 실행 (아래 '배포') |
 | `run_weekly.py` | 주간 실행: 수집 → 캘린더 등록 → 메일 발송, `logs/run_*.log` 기록 |
-| `.github/workflows/weekly.yml` | **자동 발송**(GitHub Actions). 매일 09:00에 오늘이 앱에서 정한 요일인지 확인하고, 차례면 저장소 Secrets의 구글 토큰으로 `run_weekly.py --scheduled` 실행 |
+| `scheduler.py` | **자동 발송(주)**. 배포된 컨테이너 안에서 1분마다 시계를 보다가 정한 요일 09:00(KST)에 `run_weekly.py --scheduled` 실행 |
+| `start.sh` | 컨테이너 시작 명령: `scheduler.py`(뒤)와 Streamlit 앱(앞)을 함께 띄움 |
+| `.github/workflows/weekly.yml` | **자동 발송(예비)**. GitHub Actions 가 매일 09:00·12:00(KST)에 깨어나 차례면 `run_weekly.py --scheduled` 실행. 컨테이너가 이미 보냈으면 발송기록을 보고 건너뜀. GitHub 예약은 몇 시간씩 늦어 12시간 창을 넘기면 그 주를 건너뛰므로 주 발송 수단은 컨테이너 |
 | `out/` | 실행 결과 (`events_*.json`, `report_*.json`, `mail_*.html`) |
 
 ## 주간 운영
-**자동:** 매주 정해진 요일 09:00(기본 월요일, 앱 '⑤ 보내기 → ⚙️ 발송 요일 바꾸기'에서 변경)에 GitHub Actions가 향후 **2주** 일정을 수집 → '세미나·IR' 캘린더 정리 → 받는 사람에게 메일 발송. 아래 앱은 확인·수동 발송·기준 수정용.
+**자동:** 매주 정해진 요일 09:00(기본 월요일, 앱 '⑤ 보내기 → ⚙️ 발송 요일 바꾸기'에서 변경)에 Dcamp Playground 컨테이너 안의 `scheduler.py`(예비: GitHub Actions)가 향후 **2주** 일정을 수집 → '세미나·IR' 캘린더 정리 → 받는 사람에게 메일 발송. 아래 앱은 확인·수동 발송·기준 수정용.
 
 앱 주소: https://seminar-ir-digest.streamlit.app/ (@dcamp.kr 구글 계정으로 로그인)
 
@@ -75,8 +77,12 @@ python run_weekly.py --no-calendar  # 메일만
 | `OAUTH_REDIRECT_URI` | 배포된 앱 주소, 끝 `/` 포함. Google Cloud 콘솔 '승인된 리디렉션 URI'에도 같은 값 등록 | ✔ |
 | `APP_RECIPIENTS_SHEET_ID` | 받는 사람 구글 시트 ID | 권장 |
 | `APP_CALENDAR_ID` | '세미나·IR' 캘린더 ID (비우면 로그인한 계정에서 찾거나 생성) | 선택 |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | 자동 발송용. `OAUTH_*` 와 같은 값 (같은 OAuth 클라이언트) | 자동 발송 시 ✔ |
+| `GOOGLE_REFRESH_TOKEN` | 자동 발송 계정의 토큰. **팀 계정 ist@dcamp.kr** 로 앱에 로그인해 '① 수집 기준 → 🔑 자동 발송 담당자 바꾸기'에서 복사 | 자동 발송 시 ✔ |
+| `AUTO_SEND` | `off` 로 두면 컨테이너의 자동 발송을 끔 (테스트 배포용). 보통은 비움 | 선택 |
 
 - 세 개의 `OAUTH_*` 중 하나라도 없으면 앱은 '로컬 로그인(credentials.json)' 모드로 켜지므로 웹에서는 로그인이 안 된다. 셋 다 넣을 것.
+- 세 개의 `GOOGLE_*` 중 하나라도 없으면 `scheduler.py` 는 '꺼짐'으로 대기만 하고 메일을 보내지 않는다(컨테이너 로그에 그렇게 남는다).
 - `/` 에 GET 이 오면 Streamlit 이 200 을 돌려주므로(로그인 전에도) 플랫폼의 살아있음 확인에 쓸 수 있다. 최종 이미지에 `curl` 이 들어 있다.
 - 앱 안에서 쓰는 파일(`out/`, `settings.json`)은 컨테이너가 다시 뜨면 사라진다. 받는 사람·발송 기록은 구글 시트에 있으므로 영향 없음.
 
@@ -87,20 +93,43 @@ docker run --rm -e PORT=3000 -p 3000:3000 check
 ```
 브라우저에서 http://localhost:3000 이 열리면 된다 (로그인 값을 안 넣었으면 로컬 로그인 화면이 보인다).
 
-## 자동 발송 설정 (GitHub Actions)
-1. 앱 '① 수집 기준' 맨 아래 **🔑 자동 발송 담당자 바꾸기(관리자용)**에서 내 토큰(`GOOGLE_REFRESH_TOKEN`) 확인.
-2. GitHub 저장소 → Settings → Secrets and variables → Actions에 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`(Streamlit Secrets `[oauth]`와 같은 값), `GOOGLE_REFRESH_TOKEN` 등록.
-3. Actions → '주간 세미나·IR 메일' → Run workflow: `나에게만(테스트)` / `받는 사람 전체` / `발송 없이 확인` (직접 실행은 요일·시각과 상관없이 바로 실행).
-- **요일**은 앱에서 바꾸면 구글 시트 '자동 발송' 탭에 저장된다(시각은 09:00 고정). 워크플로는 매일 09:00과 예비로 12:00에 깨어나 '오늘이 발송 요일이고, 09시 후 12시간 안이며, 아직 자동 발송 기록이 없을 때'만 보낸다. 30분·1시간 간격 예약은 GitHub가 실제로 실행하지 않아 하루 단위로 정했다. 고정 cron 한 번(월 00:00 UTC)은 GitHub 혼잡으로 6시간 늦은 적이 있어 이렇게 바꿨다.
-- 중복 발송은 발송기록 탭의 '방식=자동' 줄로 막는다. 기록을 못 쓰면 그 실행을 오류로 표시한다.
-- 메일은 토큰 주인의 Gmail로 나간다. **담당자가 바뀌면** 새 담당자가 앱에서 자기 토큰을 꺼내 `GOOGLE_REFRESH_TOKEN`을 교체.
-- 실패하면 GitHub이 저장소 관리자에게 메일로 알린다. Actions 탭의 실행 기록에서 `[오류]`·`[실패]`·`[중단]` 줄 확인.
+## 자동 발송 설정
+### 주 수단: 배포된 컨테이너 (`scheduler.py`)
+1. **팀 계정 ist@dcamp.kr** 로 앱에 로그인 → '① 수집 기준' 맨 아래 **🔑 자동 발송 담당자 바꾸기(관리자용)** 에서 토큰(`GOOGLE_REFRESH_TOKEN`) 복사.
+   개인 계정이 아니라 팀 계정을 쓰는 이유: 담당자가 바뀌거나 퇴사해도 발송이 멈추지 않게 하려고.
+2. Dcamp Playground 환경변수에 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`(`OAUTH_*` 와 같은 값), `GOOGLE_REFRESH_TOKEN` 등록 → 다시 배포.
+3. 컨테이너 로그에 `[scheduler] 시작. 1분마다 발송 시각을 확인한다` 와 `자동 발송 설정: 매주 월요일 09:00` 이 보이면 켜진 것.
+- 동작: 1분마다 시계를 보다가 시트 '자동 발송' 탭의 요일 09:00(KST)이 되면 `run_weekly.py --scheduled` 실행. 요일은 30분마다 시트에서 다시 읽는다.
+- 중복 방지: 시트 '발송기록'의 '방식=자동' 줄. 컨테이너가 다시 떠도, GitHub Actions 가 나중에 돌아도 같은 회차는 두 번 보내지 않는다.
+- 09:00에 컨테이너가 꺼져 있었으면 12시간 안에 다시 뜰 때 보낸다. 12시간을 넘기면 그 주는 건너뛴다(GitHub 예비 실행도 같은 규칙).
+- 메일은 토큰 주인(ist@dcamp.kr)의 Gmail 로 나간다. **토큰이 끊기는 경우**: 팀 계정 비밀번호 변경(Gmail 권한 토큰은 구글이 전부 취소), 계정 정지, 구글 계정 보안 페이지에서 앱 연결 해제. 이때는 1~2번을 다시 한다. 매주 쓰므로 '6개월 미사용 만료'는 해당 없다.
+- 확인: 발송 다음 날 시트 '발송기록'에 '자동' 줄이 있는지. 없으면 플랫폼의 컨테이너 로그에서 `[scheduler]`·`[오류]`·`[실패]`·`[중단]` 줄 확인.
+
+### 예비: GitHub Actions (`.github/workflows/weekly.yml`)
+컨테이너가 죽어 있을 때를 위한 예비. 저장소 Settings → Secrets and variables → Actions 에 같은 세 값(`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`) 등록.
+- 매일 KST 09:00·12:00 에 깨어나 '오늘이 발송 요일이고, 09시 후 12시간 안이며, 아직 자동 발송 기록이 없을 때'만 보낸다. 컨테이너가 이미 보냈으면 건너뛴다.
+- GitHub 예약 실행은 수 시간씩 늦는다(2026-12 에 7~17시간). 12시간 창을 넘기면 그 주는 못 보내므로 예비로만 둔다.
+- Actions → '주간 세미나·IR 메일' → Run workflow: `나에게만(테스트)` / `받는 사람 전체` / `발송 없이 확인` (직접 실행은 요일·시각과 상관없이 바로 실행).
 - GitHub은 저장소에 60일간 커밋이 없으면 정기 실행을 멈추는데, 워크플로의 `keepalive` job이 실행 때마다 '사용' 상태를 다시 표시해 이를 막는다. 그래도 멈춰 있으면 Actions 탭에서 'Enable workflow'를 누른다.
 - 저장소가 공개라 실행 기록도 공개된다. 로그에는 건수·사이트명만 남고 이메일 주소는 남지 않는다.
+
+## 운영 인수인계 체크리스트 (담당자가 바뀌어도 멈추지 않게)
+개인 계정에 묶인 것이 하나라도 남아 있으면 그 사람이 퇴사할 때 멈춘다. 전부 팀 계정(ist@dcamp.kr) 또는 회사 조직 소유로 둔다.
+
+| 항목 | 있어야 할 곳 | 확인 방법 |
+|---|---|---|
+| 자동 발송 토큰 | ist@dcamp.kr 로 발급 | 시트 '발송기록'의 '보낸 사람'이 ist@dcamp.kr |
+| 받는 사람 시트 '세미나·IR 메일 수신자' | 소유자 ist@dcamp.kr (또는 공유 드라이브) | 시트 → 공유 → 소유자 |
+| '세미나·IR' 캘린더 | ist@dcamp.kr 계정 소유, ID 를 `APP_CALENDAR_ID` 에 고정 | 구글 캘린더 → 설정 → 캘린더 통합 → 캘린더 ID |
+| Google Cloud 프로젝트(OAuth 클라이언트) | 소유자(Owner)에 ist@dcamp.kr 또는 관리자 2명 이상 | Cloud 콘솔 → IAM |
+| GitHub 저장소 | 회사 조직 소유 | 저장소 Settings → Transfer ownership |
+| Dcamp Playground 앱 | 팀원 2명 이상이 설정 변경 가능 | 플랫폼 권한 설정 |
+| 팀 계정 ist@dcamp.kr 비밀번호·2단계 인증 | 2명 이상이 접근 가능 | 비밀번호 관리 도구 |
 
 ## 운영 메모
 - 수집 사이트·키워드를 바꾸려면: 수집 소스 페이지에서 수정 → '수집기 설정(config.json)' 저장 → 저장소의 `config.json` 교체 후 커밋(Streamlit Cloud는 저장소 내용으로 다시 배포됨).
 - 받는 사람 추가·삭제: 앱 '④ 받는 사람' 탭 또는 구글 시트에서 직접. 발송 기록은 시트의 '발송기록' 탭.
+- 담당자가 바뀔 때: 위 '운영 인수인계 체크리스트'가 지켜져 있으면 바꿀 것이 없다. 새 담당자를 시트·캘린더·플랫폼에 편집자로 추가하고 팀 계정 접근 권한만 넘긴다.
 - 사이트 구조가 바뀌어 수집이 0건이면 `out/report_*.json`의 `error`를 보고 `sources.py`의 해당 함수를 고친다.
 - 새 사이트 수집기 추가: `sources.py`에 함수 작성 후 `COLLECTORS`에 도메인 등록. 등록되지 않은 사이트는 '수동 확인'으로 표시된다.
 - 실행이 실패하면 `logs/run_YYYYMMDD.log`의 `[오류]`, `[실패]`, `[중단]` 줄을 먼저 본다.
@@ -133,3 +162,5 @@ docker run --rm -e PORT=3000 -p 3000:3000 check
 - 2026-12-02: 확인 주기를 하루 단위로 정리 — 매일 09:00 확인(+12:00 예비), 앱에서는 발송 요일만 선택(시각 09:00 고정).
 - 2026-12-02: 수집 사이트 표의 주소를 실제로 읽는 행사 게시판 주소로 통일(메인 주소를 넣어도 자동 변환). 실행 기록에 사이트별 '가져옴→통과' 건수 추가.
 - 2026-12-02: 온오프믹스가 같은 검색에도 '검색된 이벤트가 없습니다' 빈 페이지를 무작위로 돌려줘 실행마다 건수가 13~35건으로 흔들리던 문제 수정 — 빈 결과·연결 끊김이면 최대 6번 다시 요청, 검색어 하나가 실패해도 나머지 결과 유지. 로컬 3회 연속 87건으로 안정.
+- 2026-12-11: 저장소를 회사 쪽 계정(zoom-dcamp)으로 이관, Dcamp Playground 배포 준비 — Dockerfile(2단계, curl, PORT 환경변수), 설정값을 환경변수(OAUTH_*, APP_*)로도 읽게 변경.
+- 2026-12-11: 자동 발송을 컨테이너 안 `scheduler.py`로 이전(GitHub 예약 실행이 7~17시간 늦어 12시간 창을 넘기면 그 주 메일이 빠지는 문제). 발송 토큰은 팀 계정 ist@dcamp.kr. GitHub Actions 는 예비로 유지. '운영 인수인계 체크리스트' 추가.
