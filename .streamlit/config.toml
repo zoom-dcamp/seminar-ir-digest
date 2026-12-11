@@ -1,0 +1,7 @@
+# Streamlit 서버 설정 (Docker/서버 실행용). 포트·주소는 Dockerfile 의 실행 명령에서 PORT 환경변수로 준다.
+[server]
+headless = true            # 서버에서 브라우저를 자동으로 열지 않음
+enableXsrfProtection = true
+
+[browser]
+gatherUsageStats = false   # Streamlit 사용 통계 전송 끔

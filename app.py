@@ -2,11 +2,13 @@
 
 실행
 - Streamlit Cloud: 저장소를 연결하고 Secrets에 [oauth], [app]을 넣는다(.streamlit/secrets.toml.example 참고).
+- Docker/Dcamp Playground: 같은 값을 환경변수로 넣는다(OAUTH_CLIENT_ID 등, README '배포' 참고). Dockerfile 로 빌드.
 - 로컬 PC: streamlit run app.py  (Secrets에 [oauth]가 없으면 credentials.json으로 로컬 로그인)
 """
 from __future__ import annotations
 
 import json
+import os
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -26,7 +28,19 @@ st.set_page_config(page_title="세미나·IR 일정 알림", page_icon="🗓️"
 st.title("🗓️ 세미나·IR 일정 알림")
 
 
+# 환경변수 이름 = 섹션_키 (대문자). 예: [oauth] client_id → OAUTH_CLIENT_ID
+# GitHub Actions 와 같은 값이므로 GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET 이름도 받는다.
+ENV_ALIASES = {"OAUTH_CLIENT_ID": "GOOGLE_CLIENT_ID", "OAUTH_CLIENT_SECRET": "GOOGLE_CLIENT_SECRET"}
+
+
 def secret(section: str, key: str, default=""):
+    """설정값: 환경변수(Docker/서버 배포) → Streamlit Secrets(secrets.toml, Streamlit Cloud) → 기본값.
+    컨테이너는 시작할 때 환경변수에서 읽으므로 빌드 시점 값이 필요 없다."""
+    name = f"{section}_{key}".upper()
+    for n in (name, ENV_ALIASES.get(name, "")):
+        v = os.environ.get(n, "").strip() if n else ""
+        if v:
+            return v
     try:
         return st.secrets[section][key]
     except Exception:
@@ -105,7 +119,8 @@ else:
             if not ga.CREDENTIALS_FILE.exists():
                 st.error("구글 로그인 설정이 아직 없습니다. 관리자가 앱 Settings → Secrets에 [oauth] "
                          "(client_id, client_secret, redirect_uri)를 넣으면 로그인 버튼이 나타납니다. "
-                         "(PC에서 실행할 때는 credentials.json) — README '최초 설정' 참고")
+                         "Dcamp Playground(Docker) 배포는 환경변수 OAUTH_CLIENT_ID · OAUTH_CLIENT_SECRET · "
+                         "OAUTH_REDIRECT_URI 로 넣습니다. (PC에서 실행할 때는 credentials.json) — README '최초 설정'·'배포' 참고")
             elif st.button("Google 계정으로 로그인", type="primary", width="stretch"):
                 try:
                     with st.spinner("새 탭에서 로그인을 마쳐 주세요…"):

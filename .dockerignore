@@ -1,0 +1,21 @@
+# 이미지에 넣지 않을 것: 비밀 파일, 실행 결과, 개발용 파일
+.git
+.github
+.gitignore
+.dockerignore
+Dockerfile
+README.md
+page/
+out/
+logs/
+_probe/
+__pycache__/
+*.pyc
+err.log
+.env
+settings.json
+token.json
+credentials.json
+service_account*.json
+.streamlit/secrets.toml
+실행하기.bat

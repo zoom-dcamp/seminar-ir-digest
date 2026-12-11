@@ -18,7 +18,8 @@
 | `google_auth.py` | 구글 계정 로그인(OAuth, @dcamp.kr만). 웹(Streamlit Cloud)은 사람마다 세션 로그인, 로컬은 `token.json` |
 | `recipients.py` | 운영 시트 '세미나·IR 메일 수신자': 받는 사람(`수신자`), 발송 기록(`발송기록`), 수집 기준(`필터 규칙`), 수집 사이트(`수집 사이트`) |
 | `notify.py` | 로그인한 Gmail 계정으로 메일 발송(.ics 첨부), '세미나·IR' 캘린더 찾기/생성·등록(같은 키로 중복 방지, 이번 수집에 없는 앞으로의 일정은 삭제) |
-| `.streamlit/secrets.toml.example` | Streamlit Secrets 템플릿 (`[oauth]`, `[app]`) |
+| `.streamlit/secrets.toml.example` | Streamlit Secrets 템플릿 (`[oauth]`, `[app]`). Docker 배포는 같은 값을 환경변수로 (아래 '배포') |
+| `Dockerfile` | **Dcamp Playground 배포**용 이미지. `PORT` 환경변수 포트에서 실행 (아래 '배포') |
 | `run_weekly.py` | 주간 실행: 수집 → 캘린더 등록 → 메일 발송, `logs/run_*.log` 기록 |
 | `.github/workflows/weekly.yml` | **자동 발송**(GitHub Actions). 매일 09:00에 오늘이 앱에서 정한 요일인지 확인하고, 차례면 저장소 Secrets의 구글 토큰으로 `run_weekly.py --scheduled` 실행 |
 | `out/` | 실행 결과 (`events_*.json`, `report_*.json`, `mail_*.html`) |
@@ -61,6 +62,30 @@ python run_weekly.py --no-calendar  # 메일만
 7. **⑤ 보내기**에서 캘린더 등록을 한 번 하면 '세미나·IR' 캘린더가 생긴다 → 구글 캘린더 설정에서 팀원과 공유.
 
 로컬 PC에서 쓸 때(주간 자동 실행 `run_weekly.py` 포함): OAuth 클라이언트를 **데스크톱 앱** 유형으로 하나 더 만들어 `credentials.json`으로 저장 → `streamlit run app.py`로 한 번 로그인하면 `token.json`이 생긴다.
+
+## 배포 (Dcamp Playground, Docker)
+저장소 루트의 `Dockerfile`로 이미지를 만들어 컨테이너로 실행한다. 빌드할 때 필요한 환경변수는 없고,
+설정값은 컨테이너가 **시작할 때** 환경변수에서 읽는다 (Streamlit Secrets 와 같은 값, 이름은 `섹션_키` 대문자).
+
+| 환경변수 | 뜻 | 필수 |
+|---|---|---|
+| `PORT` | 앱이 듣는 포트. 플랫폼이 넣어 주며 없으면 3000 | 자동 |
+| `OAUTH_CLIENT_ID` | 구글 OAuth 웹 클라이언트 ID (`GOOGLE_CLIENT_ID` 이름도 됨) | ✔ |
+| `OAUTH_CLIENT_SECRET` | 구글 OAuth 클라이언트 비밀번호 (`GOOGLE_CLIENT_SECRET` 이름도 됨) | ✔ |
+| `OAUTH_REDIRECT_URI` | 배포된 앱 주소, 끝 `/` 포함. Google Cloud 콘솔 '승인된 리디렉션 URI'에도 같은 값 등록 | ✔ |
+| `APP_RECIPIENTS_SHEET_ID` | 받는 사람 구글 시트 ID | 권장 |
+| `APP_CALENDAR_ID` | '세미나·IR' 캘린더 ID (비우면 로그인한 계정에서 찾거나 생성) | 선택 |
+
+- 세 개의 `OAUTH_*` 중 하나라도 없으면 앱은 '로컬 로그인(credentials.json)' 모드로 켜지므로 웹에서는 로그인이 안 된다. 셋 다 넣을 것.
+- `/` 에 GET 이 오면 Streamlit 이 200 을 돌려주므로(로그인 전에도) 플랫폼의 살아있음 확인에 쓸 수 있다. 최종 이미지에 `curl` 이 들어 있다.
+- 앱 안에서 쓰는 파일(`out/`, `settings.json`)은 컨테이너가 다시 뜨면 사라진다. 받는 사람·발송 기록은 구글 시트에 있으므로 영향 없음.
+
+로컬에서 확인:
+```
+docker build -t check .
+docker run --rm -e PORT=3000 -p 3000:3000 check
+```
+브라우저에서 http://localhost:3000 이 열리면 된다 (로그인 값을 안 넣었으면 로컬 로그인 화면이 보인다).
 
 ## 자동 발송 설정 (GitHub Actions)
 1. 앱 '① 수집 기준' 맨 아래 **🔑 자동 발송 담당자 바꾸기(관리자용)**에서 내 토큰(`GOOGLE_REFRESH_TOKEN`) 확인.
